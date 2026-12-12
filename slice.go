@@ -84,11 +84,15 @@ func (ev EnvStringSlice) GetCustom(getFunc GetEnvFunc) ([]string, error) {
 		return nil, ErrEnvironmentValueRequired
 	}
 
+	var envExisted bool
+
 	if ev.Variable != nil && *ev.Variable != "" {
 		value, err := getFunc(*ev.Variable)
 		if err != nil && !errors.Is(err, ErrEnvironmentVariableValueRequired) {
 			return nil, err
 		}
+
+		envExisted = err == nil
 
 		if value != "" {
 			return ParseStringSliceFromString(value), nil
@@ -97,6 +101,10 @@ func (ev EnvStringSlice) GetCustom(getFunc GetEnvFunc) ([]string, error) {
 
 	if ev.Value != nil {
 		return ev.Value, nil
+	}
+
+	if envExisted {
+		return []string{}, nil
 	}
 
 	return nil, getEnvVariableValueRequiredError(ev.Variable)
@@ -183,11 +191,15 @@ func (ev EnvIntSlice) GetCustom(getFunc GetEnvFunc) ([]int64, error) {
 		return nil, ErrEnvironmentValueRequired
 	}
 
+	var envExisted bool
+
 	if ev.Variable != nil && *ev.Variable != "" {
 		value, err := getFunc(*ev.Variable)
 		if err != nil && !errors.Is(err, ErrEnvironmentVariableValueRequired) {
 			return nil, err
 		}
+
+		envExisted = err == nil
 
 		if value != "" {
 			return parseIntSliceFromStringWithErrorPrefix[int64](
@@ -199,6 +211,10 @@ func (ev EnvIntSlice) GetCustom(getFunc GetEnvFunc) ([]int64, error) {
 
 	if ev.Value != nil {
 		return ev.Value, nil
+	}
+
+	if envExisted {
+		return []int64{}, nil
 	}
 
 	return nil, getEnvVariableValueRequiredError(ev.Variable)
@@ -285,11 +301,15 @@ func (ev EnvFloatSlice) GetCustom(getFunc GetEnvFunc) ([]float64, error) {
 		return nil, ErrEnvironmentValueRequired
 	}
 
+	var envExisted bool
+
 	if ev.Variable != nil && *ev.Variable != "" {
 		value, err := getFunc(*ev.Variable)
 		if err != nil && !errors.Is(err, ErrEnvironmentVariableValueRequired) {
 			return nil, err
 		}
+
+		envExisted = err == nil
 
 		if value != "" {
 			return parseFloatSliceFromStringWithErrorPrefix[float64](
@@ -301,6 +321,10 @@ func (ev EnvFloatSlice) GetCustom(getFunc GetEnvFunc) ([]float64, error) {
 
 	if ev.Value != nil {
 		return ev.Value, nil
+	}
+
+	if envExisted {
+		return []float64{}, nil
 	}
 
 	return nil, getEnvVariableValueRequiredError(ev.Variable)
@@ -387,11 +411,15 @@ func (ev EnvBoolSlice) GetCustom(getFunc GetEnvFunc) ([]bool, error) {
 		return nil, ErrEnvironmentValueRequired
 	}
 
+	var envExisted bool
+
 	if ev.Variable != nil && *ev.Variable != "" {
 		value, err := getFunc(*ev.Variable)
 		if err != nil && !errors.Is(err, ErrEnvironmentVariableValueRequired) {
 			return nil, err
 		}
+
+		envExisted = err == nil
 
 		if value != "" {
 			return parseBoolSliceFromStringWithErrorPrefix(
@@ -403,6 +431,10 @@ func (ev EnvBoolSlice) GetCustom(getFunc GetEnvFunc) ([]bool, error) {
 
 	if ev.Value != nil {
 		return ev.Value, nil
+	}
+
+	if envExisted {
+		return []bool{}, nil
 	}
 
 	return nil, getEnvVariableValueRequiredError(ev.Variable)

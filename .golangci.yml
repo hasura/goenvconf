@@ -9,6 +9,7 @@ linters:
     - wrapcheck
     - wsl
     - tagalign
+    - gomodguard
   settings:
     lll:
       # Max line length, lines longer will be reported.

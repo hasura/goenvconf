@@ -108,8 +108,14 @@ func TestEnvStringSlice_GetCustom(t *testing.T) {
 		{
 			Name:     "missing variable returns error",
 			Input:    NewEnvStringSliceVariable("MISSING_VAR"),
-			GetFunc:  mockGetEnvFunc(map[string]string{}, false),
+			GetFunc:  GetOSEnv,
 			ErrorMsg: ErrEnvironmentVariableValueRequired.Error(),
+		},
+		{
+			Name:     "empty variable no fallback returns empty slice",
+			Input:    NewEnvStringSliceVariable("EMPTY_VAR"),
+			GetFunc:  mockGetEnvFunc(map[string]string{"EMPTY_VAR": ""}, false),
+			Expected: []string{},
 		},
 	}
 
@@ -279,8 +285,14 @@ func TestEnvIntSlice_GetCustom(t *testing.T) {
 		{
 			Name:     "missing variable no fallback",
 			Input:    NewEnvIntSliceVariable("MISSING_VAR"),
-			GetFunc:  mockGetEnvFunc(map[string]string{}, false),
+			GetFunc:  GetOSEnv,
 			ErrorMsg: ErrEnvironmentVariableValueRequired.Error(),
+		},
+		{
+			Name:     "empty variable no fallback returns empty slice",
+			Input:    NewEnvIntSliceVariable("EMPTY_VAR"),
+			GetFunc:  mockGetEnvFunc(map[string]string{"EMPTY_VAR": ""}, false),
+			Expected: []int64{},
 		},
 	}
 
@@ -450,8 +462,14 @@ func TestEnvFloatSlice_GetCustom(t *testing.T) {
 		{
 			Name:     "missing variable no fallback",
 			Input:    NewEnvFloatSliceVariable("MISSING_VAR"),
-			GetFunc:  mockGetEnvFunc(map[string]string{}, false),
+			GetFunc:  GetOSEnv,
 			ErrorMsg: ErrEnvironmentVariableValueRequired.Error(),
+		},
+		{
+			Name:     "empty variable no fallback returns empty slice",
+			Input:    NewEnvFloatSliceVariable("EMPTY_VAR"),
+			GetFunc:  mockGetEnvFunc(map[string]string{"EMPTY_VAR": ""}, false),
+			Expected: []float64{},
 		},
 	}
 
@@ -621,8 +639,14 @@ func TestEnvBoolSlice_GetCustom(t *testing.T) {
 		{
 			Name:     "missing variable no fallback",
 			Input:    NewEnvBoolSliceVariable("MISSING_VAR"),
-			GetFunc:  mockGetEnvFunc(map[string]string{}, false),
+			GetFunc:  GetOSEnv,
 			ErrorMsg: ErrEnvironmentVariableValueRequired.Error(),
+		},
+		{
+			Name:     "empty variable no fallback returns empty slice",
+			Input:    NewEnvBoolSliceVariable("EMPTY_VAR"),
+			GetFunc:  mockGetEnvFunc(map[string]string{"EMPTY_VAR": ""}, false),
+			Expected: []bool{},
 		},
 	}
 
