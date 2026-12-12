@@ -8,32 +8,43 @@ import (
 	"strings"
 )
 
-const (
-	keyValueLength = 2
-)
-
 // ParseStringMapFromString parses a string map from a string with format:
 //
 //	<key1>=<value1>;<key2>=<value2>
+//
+// Only the first '=' of each item separates the key from the value, so values may contain '='.
+// Empty items, e.g. from a trailing ';', are ignored. Keys and values are kept as is, without trimming spaces.
 func ParseStringMapFromString(input string) (map[string]string, error) {
+	return parseStringMap(input, false)
+}
+
+// parseStringMap parses a map from a string with format <key1>=<value1>;<key2>=<value2>.
+// If trim is true, spaces around keys and values are removed.
+func parseStringMap(input string, trim bool) (map[string]string, error) {
 	result := make(map[string]string)
 	if input == "" {
 		return result, nil
 	}
 
-	rawItems := strings.SplitSeq(input, ";")
+	for rawItem := range strings.SplitSeq(input, ";") {
+		if rawItem == "" || (trim && strings.TrimSpace(rawItem) == "") {
+			continue
+		}
 
-	for rawItem := range rawItems {
-		keyValue := strings.Split(rawItem, "=")
+		key, value, found := strings.Cut(rawItem, "=")
+		if trim {
+			key = strings.TrimSpace(key)
+			value = strings.TrimSpace(value)
+		}
 
-		if len(keyValue) != keyValueLength || keyValue[0] == "" {
+		if !found || key == "" {
 			return nil, NewParseEnvFailedError(
 				"invalid string map syntax, expected: <key1>=<value1>;<key2>=<value2>",
-				keyValue[0],
+				key,
 			)
 		}
 
-		result[keyValue[0]] = keyValue[1]
+		result[key] = value
 	}
 
 	return result, nil
@@ -42,10 +53,12 @@ func ParseStringMapFromString(input string) (map[string]string, error) {
 // ParseIntegerMapFromString parses an integer map from a string with format:
 //
 //	<key1>=<value1>;<key2>=<value2>
+//
+// Spaces around keys and values are trimmed.
 func ParseIntegerMapFromString[T int | int8 | int16 | int32 | int64 | uint | uint8 | uint16 | uint32 | uint64](
 	input string,
 ) (map[string]T, error) {
-	rawValues, err := ParseStringMapFromString(input)
+	rawValues, err := parseStringMap(input, true)
 	if err != nil {
 		return nil, err
 	}
@@ -67,8 +80,10 @@ func ParseIntegerMapFromString[T int | int8 | int16 | int32 | int64 | uint | uin
 // ParseFloatMapFromString parses a float map from a string with format:
 //
 //	<key1>=<value1>;<key2>=<value2>
+//
+// Spaces around keys and values are trimmed.
 func ParseFloatMapFromString[T float32 | float64](input string) (map[string]T, error) {
-	rawValues, err := ParseStringMapFromString(input)
+	rawValues, err := parseStringMap(input, true)
 	if err != nil {
 		return nil, err
 	}
@@ -90,8 +105,10 @@ func ParseFloatMapFromString[T float32 | float64](input string) (map[string]T, e
 // ParseBoolMapFromString parses a bool map from a string with format:
 //
 //	<key1>=<value1>;<key2>=<value2>
+//
+// Spaces around keys and values are trimmed.
 func ParseBoolMapFromString(input string) (map[string]bool, error) {
-	rawValues, err := ParseStringMapFromString(input)
+	rawValues, err := parseStringMap(input, true)
 	if err != nil {
 		return nil, err
 	}
@@ -230,13 +247,14 @@ func parseInt[T int | int8 | int16 | int32 | int64 | uint | uint8 | uint16 | uin
 	trimmed := strings.TrimSpace(val)
 
 	switch any(zero).(type) {
-	case int, int8, int16, int32:
-		result, err := strconv.Atoi(trimmed)
-		if err != nil {
-			return zero, err
-		}
-
-		return T(result), nil
+	case int:
+		return parseSignedInt[T](trimmed, strconv.IntSize)
+	case int8:
+		return parseSignedInt[T](trimmed, 8)
+	case int16:
+		return parseSignedInt[T](trimmed, 16)
+	case int32:
+		return parseSignedInt[T](trimmed, 32)
 	case uint:
 		uintVal, err := strconv.ParseUint(trimmed, 10, strconv.IntSize)
 		if err != nil {
@@ -282,6 +300,19 @@ func parseInt[T int | int8 | int16 | int32 | int64 | uint | uint8 | uint16 | uin
 	}
 }
 
+// parseSignedInt parses a signed integer with the bit size of T, so out-of-range values are rejected instead of wrapping around.
+func parseSignedInt[T int | int8 | int16 | int32 | int64 | uint | uint8 | uint16 | uint32 | uint64]( //nolint:ireturn
+	val string,
+	bitSize int,
+) (T, error) {
+	result, err := strconv.ParseInt(val, 10, bitSize)
+	if err != nil {
+		return 0, err
+	}
+
+	return T(result), nil
+}
+
 func parseFloat[T float32 | float64](val string) (T, error) { //nolint:ireturn
 	var zero T
 
@@ -305,38 +336,67 @@ func parseFloat[T float32 | float64](val string) (T, error) { //nolint:ireturn
 	}
 }
 
+// isNumberString checks if the value is a number in JSON syntax, with an optional leading '+'.
+// Integers with leading zeros such as "007" are not numbers, so they are kept as strings.
+// The second result is true if the number has a fraction or an exponent.
 func isNumberString(value string) (bool, bool) { //nolint:cyclop
-	numberIndex := -1
-	isFloat := false
-
-	if value[0] >= '0' && value[0] <= '9' {
-		numberIndex = 1
-	} else if len(value) > 1 &&
-		(value[0] == '+' || value[0] == '-') &&
-		value[1] >= '0' && value[1] <= '9' {
-		numberIndex = 2
+	index := 0
+	if index < len(value) && (value[index] == '+' || value[index] == '-') {
+		index++
 	}
 
-	if numberIndex < 0 {
+	// integer part: "0" or a non-zero digit followed by digits.
+	switch {
+	case index < len(value) && value[index] == '0':
+		index++
+	case index < len(value) && value[index] >= '1' && value[index] <= '9':
+		index = skipDigits(value, index)
+	default:
 		return false, false
 	}
 
-	for ; numberIndex < len(value); numberIndex++ {
-		char := value[numberIndex]
-		if char == '.' {
-			if isFloat {
-				return false, false
-			}
+	isFloat := false
 
-			isFloat = true
+	if index < len(value) && value[index] == '.' {
+		isFloat = true
 
-			continue
-		}
-
-		if char < '0' || char > '9' {
+		next := skipDigits(value, index+1)
+		if next == index+1 {
 			return false, false
 		}
+
+		index = next
+	}
+
+	if index < len(value) && (value[index] == 'e' || value[index] == 'E') {
+		isFloat = true
+		index++
+
+		if index < len(value) && (value[index] == '+' || value[index] == '-') {
+			index++
+		}
+
+		next := skipDigits(value, index)
+		if next == index {
+			return false, false
+		}
+
+		index = next
+	}
+
+	if index != len(value) {
+		return false, false
 	}
 
 	return true, isFloat
+}
+
+// skipDigits returns the index of the first non-digit character at or after start.
+func skipDigits(value string, start int) int {
+	index := start
+	for index < len(value) && value[index] >= '0' && value[index] <= '9' {
+		index++
+	}
+
+	return index
 }

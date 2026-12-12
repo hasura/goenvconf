@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"strconv"
+	"strings"
 )
 
 // GetEnvFunc abstracts a custom function to get the value of an environment variable.
@@ -62,23 +63,16 @@ func (ev EnvString) Get() (string, error) {
 		return "", ErrEnvironmentValueRequired
 	}
 
-	var value string
-
-	var envExisted bool
-
 	if ev.Variable != nil && *ev.Variable != "" {
-		value, envExisted = os.LookupEnv(*ev.Variable)
-		if value != "" {
+		// the default value is used only if the environment variable is not set.
+		value, envExisted := os.LookupEnv(*ev.Variable)
+		if envExisted {
 			return value, nil
 		}
 	}
 
 	if ev.Value != nil {
 		return *ev.Value, nil
-	}
-
-	if envExisted {
-		return "", nil
 	}
 
 	return "", getEnvVariableValueRequiredError(ev.Variable)
@@ -177,7 +171,7 @@ func (ev EnvInt) Get() (int64, error) {
 	}
 
 	if ev.Variable != nil && *ev.Variable != "" {
-		rawValue := os.Getenv(*ev.Variable)
+		rawValue := strings.TrimSpace(os.Getenv(*ev.Variable))
 		if rawValue != "" {
 			return strconv.ParseInt(rawValue, 10, 64)
 		}
@@ -215,6 +209,8 @@ func (ev EnvInt) GetCustom(getFunc GetEnvFunc) (int64, error) {
 		if err != nil && !errors.Is(err, ErrEnvironmentVariableValueRequired) {
 			return 0, err
 		}
+
+		rawValue = strings.TrimSpace(rawValue)
 
 		if rawValue != "" {
 			return strconv.ParseInt(rawValue, 10, 64)
@@ -281,7 +277,7 @@ func (ev EnvBool) Get() (bool, error) {
 	}
 
 	if ev.Variable != nil && *ev.Variable != "" {
-		rawValue := os.Getenv(*ev.Variable)
+		rawValue := strings.TrimSpace(os.Getenv(*ev.Variable))
 		if rawValue != "" {
 			return strconv.ParseBool(rawValue)
 		}
@@ -319,6 +315,8 @@ func (ev EnvBool) GetCustom(getFunc GetEnvFunc) (bool, error) {
 		if err != nil && !errors.Is(err, ErrEnvironmentVariableValueRequired) {
 			return false, err
 		}
+
+		rawValue = strings.TrimSpace(rawValue)
 
 		if rawValue != "" {
 			return strconv.ParseBool(rawValue)
@@ -385,7 +383,7 @@ func (ev EnvFloat) Get() (float64, error) {
 	}
 
 	if ev.Variable != nil && *ev.Variable != "" {
-		rawValue := os.Getenv(*ev.Variable)
+		rawValue := strings.TrimSpace(os.Getenv(*ev.Variable))
 		if rawValue != "" {
 			return strconv.ParseFloat(rawValue, 64)
 		}
@@ -423,6 +421,8 @@ func (ev EnvFloat) GetCustom(getFunc GetEnvFunc) (float64, error) {
 		if err != nil && !errors.Is(err, ErrEnvironmentVariableValueRequired) {
 			return 0, err
 		}
+
+		rawValue = strings.TrimSpace(rawValue)
 
 		if rawValue != "" {
 			return strconv.ParseFloat(rawValue, 64)
