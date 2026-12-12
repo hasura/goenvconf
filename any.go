@@ -124,21 +124,23 @@ func decodeAny(value string) (any, error) {
 		return value, nil
 	}
 
-	if isFloat {
-		return parseAnyFloat(trimmedValue)
-	}
+	return decodeAnyNumber(trimmedValue, isFloat)
+}
 
-	intValue, err := strconv.ParseInt(trimmedValue, 10, 64)
-	if err == nil {
-		return intValue, nil
+func decodeAnyNumber(value string, isFloat bool) (any, error) {
+	if !isFloat {
+		intValue, err := strconv.ParseInt(value, 10, bitSize64)
+		if err == nil {
+			return intValue, nil
+		}
 	}
 
 	// the integer is out of the int64 range. Decode it as a float, the same way as JSON numbers.
-	return parseAnyFloat(trimmedValue)
+	return parseAnyFloat(value)
 }
 
 func parseAnyFloat(value string) (any, error) {
-	result, err := strconv.ParseFloat(value, 64)
+	result, err := strconv.ParseFloat(value, bitSize64)
 	if err != nil {
 		return nil, err
 	}

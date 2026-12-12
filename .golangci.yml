@@ -5,6 +5,7 @@ linters:
   disable:
     - lll
     - exhaustruct
+    - exhaustruct_v5
     - wrapcheck
     - wsl
     - tagalign

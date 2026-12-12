@@ -52,23 +52,23 @@ func NewParseEnvFailedError(detail string, hint string) ParseEnvError {
 // The message of the underlying error is included without the parsed value,
 // so secrets in environment variables are not leaked to logs.
 func (pee ParseEnvError) Error() string {
-	var sb strings.Builder
+	var builder strings.Builder
 
-	sb.WriteString(pee.Code)
-	sb.WriteString(": ")
-	sb.WriteString(pee.Detail)
+	builder.WriteString(pee.Code)
+	builder.WriteString(": ")
+	builder.WriteString(pee.Detail)
 
 	if pee.cause != nil {
-		sb.WriteString(": ")
-		sb.WriteString(causeMessage(pee.cause))
+		builder.WriteString(": ")
+		builder.WriteString(causeMessage(pee.cause))
 	}
 
 	if pee.Hint != "" {
-		sb.WriteString(". Hint: ")
-		sb.WriteString(pee.Hint)
+		builder.WriteString(". Hint: ")
+		builder.WriteString(pee.Hint)
 	}
 
-	return sb.String()
+	return builder.String()
 }
 
 // Unwrap returns the underlying error.

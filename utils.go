@@ -240,18 +240,18 @@ func GetOSEnv(s string) (string, error) {
 }
 
 // equalVariable checks if two variable names are equal. A nil name equals an empty name.
-func equalVariable(a *string, b *string) bool {
-	var nameA, nameB string
+func equalVariable(left *string, right *string) bool {
+	var leftName, rightName string
 
-	if a != nil {
-		nameA = *a
+	if left != nil {
+		leftName = *left
 	}
 
-	if b != nil {
-		nameB = *b
+	if right != nil {
+		rightName = *right
 	}
 
-	return nameA == nameB
+	return leftName == rightName
 }
 
 func getEnvVariableValueRequiredError(envName *string) error {
@@ -261,6 +261,13 @@ func getEnvVariableValueRequiredError(envName *string) error {
 
 	return ErrEnvironmentVariableValueRequired
 }
+
+const (
+	bitSize8  = 8
+	bitSize16 = 16
+	bitSize32 = 32
+	bitSize64 = 64
+)
 
 func parseInt[T int | int8 | int16 | int32 | int64 | uint | uint8 | uint16 | uint32 | uint64]( //nolint:cyclop,ireturn
 	val string,
@@ -273,53 +280,23 @@ func parseInt[T int | int8 | int16 | int32 | int64 | uint | uint8 | uint16 | uin
 	case int:
 		return parseSignedInt[T](trimmed, strconv.IntSize)
 	case int8:
-		return parseSignedInt[T](trimmed, 8)
+		return parseSignedInt[T](trimmed, bitSize8)
 	case int16:
-		return parseSignedInt[T](trimmed, 16)
+		return parseSignedInt[T](trimmed, bitSize16)
 	case int32:
-		return parseSignedInt[T](trimmed, 32)
+		return parseSignedInt[T](trimmed, bitSize32)
 	case uint:
-		uintVal, err := strconv.ParseUint(trimmed, 10, strconv.IntSize)
-		if err != nil {
-			return zero, err
-		}
-
-		return T(uintVal), err
+		return parseUnsignedInt[T](trimmed, strconv.IntSize)
 	case uint8:
-		uintVal, err := strconv.ParseUint(trimmed, 10, 8)
-		if err != nil {
-			return zero, err
-		}
-
-		return T(uintVal), err
+		return parseUnsignedInt[T](trimmed, bitSize8)
 	case uint16:
-		uintVal, err := strconv.ParseUint(trimmed, 10, 16)
-		if err != nil {
-			return zero, err
-		}
-
-		return T(uintVal), err
+		return parseUnsignedInt[T](trimmed, bitSize16)
 	case uint32:
-		uintVal, err := strconv.ParseUint(trimmed, 10, 32)
-		if err != nil {
-			return zero, err
-		}
-
-		return T(uintVal), err
+		return parseUnsignedInt[T](trimmed, bitSize32)
 	case uint64:
-		uintVal, err := strconv.ParseUint(trimmed, 10, 64)
-		if err != nil {
-			return zero, err
-		}
-
-		return T(uintVal), err
+		return parseUnsignedInt[T](trimmed, bitSize64)
 	default:
-		intVal, err := strconv.ParseInt(trimmed, 10, 64)
-		if err != nil {
-			return zero, err
-		}
-
-		return T(intVal), err
+		return parseSignedInt[T](trimmed, bitSize64)
 	}
 }
 
@@ -329,6 +306,19 @@ func parseSignedInt[T int | int8 | int16 | int32 | int64 | uint | uint8 | uint16
 	bitSize int,
 ) (T, error) {
 	result, err := strconv.ParseInt(val, 10, bitSize)
+	if err != nil {
+		return 0, err
+	}
+
+	return T(result), nil
+}
+
+// parseUnsignedInt parses an unsigned integer with the bit size of T.
+func parseUnsignedInt[T int | int8 | int16 | int32 | int64 | uint | uint8 | uint16 | uint32 | uint64]( //nolint:ireturn
+	val string,
+	bitSize int,
+) (T, error) {
+	result, err := strconv.ParseUint(val, 10, bitSize)
 	if err != nil {
 		return 0, err
 	}

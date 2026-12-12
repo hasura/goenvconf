@@ -2,6 +2,9 @@ name: Unit tests
 
 on:
   push:
+    branches:
+      - main
+  pull_request:
 
 jobs:
   lint:
@@ -20,6 +23,8 @@ jobs:
       - name: Lint
         uses: golangci/golangci-lint-action@v8
         with:
-          version: latest
+          version: v2.16.0
       - name: Test
-        run: go test -v ./...
+        run: go test -v -race -coverprofile=coverage.out -covermode=atomic ./...
+      - name: Coverage
+        run: go tool cover -func=coverage.out | tail -n 1
