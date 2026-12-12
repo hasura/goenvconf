@@ -11,8 +11,8 @@ import (
 
 // EnvAny represents either arbitrary value or an environment reference.
 type EnvAny struct {
-	Value    any     `json:"value,omitempty" jsonschema:"anyof_required=value,description=Default literal value if the env is empty" mapstructure:"value" yaml:"value,omitempty"`
-	Variable *string `json:"env,omitempty"   jsonschema:"anyof_required=env,description=Environment variable to be evaluated"        mapstructure:"env"   yaml:"env,omitempty"`
+	Value    any     `json:"value,omitempty" mapstructure:"value" yaml:"value,omitempty"`
+	Variable *string `json:"env,omitempty"   mapstructure:"env"   yaml:"env,omitempty"`
 }
 
 // NewEnvAny creates an EnvAny instance.
@@ -48,7 +48,12 @@ func (ev EnvAny) Get() (any, error) {
 	if ev.Variable != nil && *ev.Variable != "" {
 		rawValue := os.Getenv(*ev.Variable)
 		if rawValue != "" {
-			return decodeAny(rawValue)
+			result, err := decodeAny(rawValue)
+			if err != nil {
+				return nil, withVariableName(*ev.Variable, err)
+			}
+
+			return result, nil
 		}
 	}
 
@@ -64,7 +69,12 @@ func (ev EnvAny) GetCustom(getFunc GetEnvFunc) (any, error) {
 		}
 
 		if rawValue != "" {
-			return decodeAny(rawValue)
+			result, err := decodeAny(rawValue)
+			if err != nil {
+				return nil, withVariableName(*ev.Variable, err)
+			}
+
+			return result, nil
 		}
 	}
 
@@ -79,8 +89,7 @@ func (ev EnvAny) Equal(target EnvAny) bool {
 		return false
 	}
 
-	return (ev.Variable == nil && target.Variable == nil) ||
-		(ev.Variable != nil && target.Variable != nil && *ev.Variable == *target.Variable)
+	return equalVariable(ev.Variable, target.Variable)
 }
 
 func decodeAny(value string) (any, error) {
@@ -115,9 +124,26 @@ func decodeAny(value string) (any, error) {
 		return value, nil
 	}
 
-	if isFloat {
-		return strconv.ParseFloat(trimmedValue, 64)
+	return decodeAnyNumber(trimmedValue, isFloat)
+}
+
+func decodeAnyNumber(value string, isFloat bool) (any, error) {
+	if !isFloat {
+		intValue, err := strconv.ParseInt(value, 10, bitSize64)
+		if err == nil {
+			return intValue, nil
+		}
 	}
 
-	return strconv.ParseInt(trimmedValue, 10, 64)
+	// the integer is out of the int64 range. Decode it as a float, the same way as JSON numbers.
+	return parseAnyFloat(value)
+}
+
+func parseAnyFloat(value string) (any, error) {
+	result, err := strconv.ParseFloat(value, bitSize64)
+	if err != nil {
+		return nil, err
+	}
+
+	return result, nil
 }

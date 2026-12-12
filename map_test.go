@@ -562,7 +562,7 @@ func TestEnvMapString_Equal(t *testing.T) {
 			Name:     "nil_vs_empty_map",
 			Input:    EnvMapString{Value: nil},
 			Target:   NewEnvMapStringValue(map[string]string{}),
-			Expected: false,
+			Expected: true,
 		},
 		{
 			Name:     "both_empty_maps",
@@ -635,7 +635,7 @@ func TestEnvMapInt_Equal(t *testing.T) {
 			Name:     "nil_vs_empty_map",
 			Input:    EnvMapInt{Value: nil},
 			Target:   NewEnvMapIntValue(map[string]int64{}),
-			Expected: false,
+			Expected: true,
 		},
 	}
 

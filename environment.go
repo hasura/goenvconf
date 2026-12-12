@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"strconv"
+	"strings"
 )
 
 // GetEnvFunc abstracts a custom function to get the value of an environment variable.
@@ -12,8 +13,8 @@ type GetEnvFunc func(string) (string, error)
 
 // EnvString represents either a literal string or an environment reference.
 type EnvString struct {
-	Value    *string `json:"value,omitempty" jsonschema:"anyof_required=value,description=Default literal value if the env is empty" mapstructure:"value" yaml:"value,omitempty"`
-	Variable *string `json:"env,omitempty"   jsonschema:"anyof_required=env,description=Environment variable to be evaluated"        mapstructure:"env"   yaml:"env,omitempty"`
+	Value    *string `json:"value,omitempty" mapstructure:"value" yaml:"value,omitempty"`
+	Variable *string `json:"env,omitempty"   mapstructure:"env"   yaml:"env,omitempty"`
 }
 
 // NewEnvString creates an EnvString instance.
@@ -52,8 +53,7 @@ func (ev EnvString) Equal(target EnvString) bool {
 		return false
 	}
 
-	return (ev.Variable == nil && target.Variable == nil) ||
-		(ev.Variable != nil && target.Variable != nil && *ev.Variable == *target.Variable)
+	return equalVariable(ev.Variable, target.Variable)
 }
 
 // Get gets literal value or from system environment.
@@ -62,23 +62,16 @@ func (ev EnvString) Get() (string, error) {
 		return "", ErrEnvironmentValueRequired
 	}
 
-	var value string
-
-	var envExisted bool
-
 	if ev.Variable != nil && *ev.Variable != "" {
-		value, envExisted = os.LookupEnv(*ev.Variable)
-		if value != "" {
+		// the default value is used only if the environment variable is not set.
+		value, envExisted := os.LookupEnv(*ev.Variable)
+		if envExisted {
 			return value, nil
 		}
 	}
 
 	if ev.Value != nil {
 		return *ev.Value, nil
-	}
-
-	if envExisted {
-		return "", nil
 	}
 
 	return "", getEnvVariableValueRequiredError(ev.Variable)
@@ -126,8 +119,8 @@ func (ev EnvString) GetCustom(getFunc GetEnvFunc) (string, error) {
 
 // EnvInt represents either a literal integer or an environment reference.
 type EnvInt struct {
-	Value    *int64  `json:"value,omitempty" jsonschema:"anyof_required=value,description=Default literal value if the env is empty" mapstructure:"value" yaml:"value,omitempty"`
-	Variable *string `json:"env,omitempty"   jsonschema:"anyof_required=env,description=Environment variable to be evaluated"        mapstructure:"env"   yaml:"env,omitempty"`
+	Value    *int64  `json:"value,omitempty" mapstructure:"value" yaml:"value,omitempty"`
+	Variable *string `json:"env,omitempty"   mapstructure:"env"   yaml:"env,omitempty"`
 }
 
 // NewEnvInt creates an EnvInt instance.
@@ -166,8 +159,7 @@ func (ev EnvInt) Equal(target EnvInt) bool {
 		return false
 	}
 
-	return (ev.Variable == nil && target.Variable == nil) ||
-		(ev.Variable != nil && target.Variable != nil && *ev.Variable == *target.Variable)
+	return equalVariable(ev.Variable, target.Variable)
 }
 
 // Get gets literal value or from system environment.
@@ -177,9 +169,9 @@ func (ev EnvInt) Get() (int64, error) {
 	}
 
 	if ev.Variable != nil && *ev.Variable != "" {
-		rawValue := os.Getenv(*ev.Variable)
+		rawValue := strings.TrimSpace(os.Getenv(*ev.Variable))
 		if rawValue != "" {
-			return strconv.ParseInt(rawValue, 10, 64)
+			return parseEnvInt(*ev.Variable, rawValue)
 		}
 	}
 
@@ -216,8 +208,10 @@ func (ev EnvInt) GetCustom(getFunc GetEnvFunc) (int64, error) {
 			return 0, err
 		}
 
+		rawValue = strings.TrimSpace(rawValue)
+
 		if rawValue != "" {
-			return strconv.ParseInt(rawValue, 10, 64)
+			return parseEnvInt(*ev.Variable, rawValue)
 		}
 	}
 
@@ -230,8 +224,8 @@ func (ev EnvInt) GetCustom(getFunc GetEnvFunc) (int64, error) {
 
 // EnvBool represents either a literal boolean or an environment reference.
 type EnvBool struct {
-	Value    *bool   `json:"value,omitempty" jsonschema:"anyof_required=value,description=Default literal value if the env is empty" mapstructure:"value" yaml:"value,omitempty"`
-	Variable *string `json:"env,omitempty"   jsonschema:"anyof_required=env,description=Environment variable to be evaluated"        mapstructure:"env"   yaml:"env,omitempty"`
+	Value    *bool   `json:"value,omitempty" mapstructure:"value" yaml:"value,omitempty"`
+	Variable *string `json:"env,omitempty"   mapstructure:"env"   yaml:"env,omitempty"`
 }
 
 // NewEnvBool creates an EnvBool instance.
@@ -270,8 +264,7 @@ func (ev EnvBool) Equal(target EnvBool) bool {
 		return false
 	}
 
-	return (ev.Variable == nil && target.Variable == nil) ||
-		(ev.Variable != nil && target.Variable != nil && *ev.Variable == *target.Variable)
+	return equalVariable(ev.Variable, target.Variable)
 }
 
 // Get gets literal value or from system environment.
@@ -281,9 +274,9 @@ func (ev EnvBool) Get() (bool, error) {
 	}
 
 	if ev.Variable != nil && *ev.Variable != "" {
-		rawValue := os.Getenv(*ev.Variable)
+		rawValue := strings.TrimSpace(os.Getenv(*ev.Variable))
 		if rawValue != "" {
-			return strconv.ParseBool(rawValue)
+			return parseEnvBool(*ev.Variable, rawValue)
 		}
 	}
 
@@ -320,8 +313,10 @@ func (ev EnvBool) GetCustom(getFunc GetEnvFunc) (bool, error) {
 			return false, err
 		}
 
+		rawValue = strings.TrimSpace(rawValue)
+
 		if rawValue != "" {
-			return strconv.ParseBool(rawValue)
+			return parseEnvBool(*ev.Variable, rawValue)
 		}
 	}
 
@@ -334,8 +329,8 @@ func (ev EnvBool) GetCustom(getFunc GetEnvFunc) (bool, error) {
 
 // EnvFloat represents either a literal floating point number or an environment reference.
 type EnvFloat struct {
-	Value    *float64 `json:"value,omitempty" jsonschema:"anyof_required=value,description=Default literal value if the env is empty" mapstructure:"value" yaml:"value,omitempty"`
-	Variable *string  `json:"env,omitempty"   jsonschema:"anyof_required=env,description=Environment variable to be evaluated"        mapstructure:"env"   yaml:"env,omitempty"`
+	Value    *float64 `json:"value,omitempty" mapstructure:"value" yaml:"value,omitempty"`
+	Variable *string  `json:"env,omitempty"   mapstructure:"env"   yaml:"env,omitempty"`
 }
 
 // NewEnvFloat creates an EnvFloat instance.
@@ -374,8 +369,7 @@ func (ev EnvFloat) Equal(target EnvFloat) bool {
 		return false
 	}
 
-	return (ev.Variable == nil && target.Variable == nil) ||
-		(ev.Variable != nil && target.Variable != nil && *ev.Variable == *target.Variable)
+	return equalVariable(ev.Variable, target.Variable)
 }
 
 // Get gets literal value or from system environment.
@@ -385,9 +379,9 @@ func (ev EnvFloat) Get() (float64, error) {
 	}
 
 	if ev.Variable != nil && *ev.Variable != "" {
-		rawValue := os.Getenv(*ev.Variable)
+		rawValue := strings.TrimSpace(os.Getenv(*ev.Variable))
 		if rawValue != "" {
-			return strconv.ParseFloat(rawValue, 64)
+			return parseEnvFloat(*ev.Variable, rawValue)
 		}
 	}
 
@@ -424,8 +418,10 @@ func (ev EnvFloat) GetCustom(getFunc GetEnvFunc) (float64, error) {
 			return 0, err
 		}
 
+		rawValue = strings.TrimSpace(rawValue)
+
 		if rawValue != "" {
-			return strconv.ParseFloat(rawValue, 64)
+			return parseEnvFloat(*ev.Variable, rawValue)
 		}
 	}
 
@@ -434,4 +430,31 @@ func (ev EnvFloat) GetCustom(getFunc GetEnvFunc) (float64, error) {
 	}
 
 	return 0, getEnvVariableValueRequiredError(ev.Variable)
+}
+
+func parseEnvInt(name string, rawValue string) (int64, error) {
+	result, err := strconv.ParseInt(rawValue, 10, 64)
+	if err != nil {
+		return 0, newParseVariableError(name, "invalid integer value", err)
+	}
+
+	return result, nil
+}
+
+func parseEnvBool(name string, rawValue string) (bool, error) {
+	result, err := strconv.ParseBool(rawValue)
+	if err != nil {
+		return false, newParseVariableError(name, "invalid boolean value", err)
+	}
+
+	return result, nil
+}
+
+func parseEnvFloat(name string, rawValue string) (float64, error) {
+	result, err := strconv.ParseFloat(rawValue, 64)
+	if err != nil {
+		return 0, newParseVariableError(name, "invalid floating-point number value", err)
+	}
+
+	return result, nil
 }

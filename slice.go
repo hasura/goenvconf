@@ -2,15 +2,14 @@ package goenvconf
 
 import (
 	"errors"
-	"fmt"
 	"os"
 	"slices"
 )
 
 // EnvStringSlice represents either a literal string slice or an environment reference.
 type EnvStringSlice struct {
-	Value    []string `json:"value,omitempty" jsonschema:"anyof_required=value,description=Default literal value if the env is empty" mapstructure:"value" yaml:"value,omitempty"`
-	Variable *string  `json:"env,omitempty"   jsonschema:"anyof_required=env,description=Environment variable to be evaluated"        mapstructure:"env"   yaml:"env,omitempty"`
+	Value    []string `json:"value,omitempty" mapstructure:"value" yaml:"value,omitempty"`
+	Variable *string  `json:"env,omitempty"   mapstructure:"env"   yaml:"env,omitempty"`
 }
 
 // NewEnvStringSlice creates an EnvStringSlice instance.
@@ -48,8 +47,7 @@ func (ev EnvStringSlice) Equal(target EnvStringSlice) bool {
 		return false
 	}
 
-	return (ev.Variable == nil && target.Variable == nil) ||
-		(ev.Variable != nil && target.Variable != nil && *ev.Variable == *target.Variable)
+	return equalVariable(ev.Variable, target.Variable)
 }
 
 // Get gets literal value or from system environment.
@@ -86,11 +84,15 @@ func (ev EnvStringSlice) GetCustom(getFunc GetEnvFunc) ([]string, error) {
 		return nil, ErrEnvironmentValueRequired
 	}
 
+	var envExisted bool
+
 	if ev.Variable != nil && *ev.Variable != "" {
 		value, err := getFunc(*ev.Variable)
 		if err != nil && !errors.Is(err, ErrEnvironmentVariableValueRequired) {
 			return nil, err
 		}
+
+		envExisted = err == nil
 
 		if value != "" {
 			return ParseStringSliceFromString(value), nil
@@ -101,13 +103,17 @@ func (ev EnvStringSlice) GetCustom(getFunc GetEnvFunc) ([]string, error) {
 		return ev.Value, nil
 	}
 
+	if envExisted {
+		return []string{}, nil
+	}
+
 	return nil, getEnvVariableValueRequiredError(ev.Variable)
 }
 
 // EnvIntSlice represents either a literal integer slice or an environment reference.
 type EnvIntSlice struct {
-	Value    []int64 `json:"value,omitempty" jsonschema:"anyof_required=value,description=Default literal value if the env is empty" mapstructure:"value" yaml:"value,omitempty"`
-	Variable *string `json:"env,omitempty"   jsonschema:"anyof_required=env,description=Environment variable to be evaluated"        mapstructure:"env"   yaml:"env,omitempty"`
+	Value    []int64 `json:"value,omitempty" mapstructure:"value" yaml:"value,omitempty"`
+	Variable *string `json:"env,omitempty"   mapstructure:"env"   yaml:"env,omitempty"`
 }
 
 // NewEnvIntSlice creates an EnvIntSlice instance.
@@ -145,8 +151,7 @@ func (ev EnvIntSlice) Equal(target EnvIntSlice) bool {
 		return false
 	}
 
-	return (ev.Variable == nil && target.Variable == nil) ||
-		(ev.Variable != nil && target.Variable != nil && *ev.Variable == *target.Variable)
+	return equalVariable(ev.Variable, target.Variable)
 }
 
 // Get gets literal value or from system environment.
@@ -164,7 +169,7 @@ func (ev EnvIntSlice) Get() ([]int64, error) {
 		if value != "" {
 			return parseIntSliceFromStringWithErrorPrefix[int64](
 				value,
-				fmt.Sprintf("failed to parse %s: ", *ev.Variable),
+				variableErrorPrefix(*ev.Variable),
 			)
 		}
 	}
@@ -186,16 +191,20 @@ func (ev EnvIntSlice) GetCustom(getFunc GetEnvFunc) ([]int64, error) {
 		return nil, ErrEnvironmentValueRequired
 	}
 
+	var envExisted bool
+
 	if ev.Variable != nil && *ev.Variable != "" {
 		value, err := getFunc(*ev.Variable)
 		if err != nil && !errors.Is(err, ErrEnvironmentVariableValueRequired) {
 			return nil, err
 		}
 
+		envExisted = err == nil
+
 		if value != "" {
 			return parseIntSliceFromStringWithErrorPrefix[int64](
 				value,
-				fmt.Sprintf("failed to parse %s: ", *ev.Variable),
+				variableErrorPrefix(*ev.Variable),
 			)
 		}
 	}
@@ -204,13 +213,17 @@ func (ev EnvIntSlice) GetCustom(getFunc GetEnvFunc) ([]int64, error) {
 		return ev.Value, nil
 	}
 
+	if envExisted {
+		return []int64{}, nil
+	}
+
 	return nil, getEnvVariableValueRequiredError(ev.Variable)
 }
 
 // EnvFloatSlice represents either a literal floating-point number slice or an environment reference.
 type EnvFloatSlice struct {
-	Value    []float64 `json:"value,omitempty" jsonschema:"anyof_required=value,description=Default literal value if the env is empty" mapstructure:"value" yaml:"value,omitempty"`
-	Variable *string   `json:"env,omitempty"   jsonschema:"anyof_required=env,description=Environment variable to be evaluated"        mapstructure:"env"   yaml:"env,omitempty"`
+	Value    []float64 `json:"value,omitempty" mapstructure:"value" yaml:"value,omitempty"`
+	Variable *string   `json:"env,omitempty"   mapstructure:"env"   yaml:"env,omitempty"`
 }
 
 // NewEnvFloatSlice creates an EnvFloatSlice instance.
@@ -248,8 +261,7 @@ func (ev EnvFloatSlice) Equal(target EnvFloatSlice) bool {
 		return false
 	}
 
-	return (ev.Variable == nil && target.Variable == nil) ||
-		(ev.Variable != nil && target.Variable != nil && *ev.Variable == *target.Variable)
+	return equalVariable(ev.Variable, target.Variable)
 }
 
 // Get gets literal value or from system environment.
@@ -267,7 +279,7 @@ func (ev EnvFloatSlice) Get() ([]float64, error) {
 		if value != "" {
 			return parseFloatSliceFromStringWithErrorPrefix[float64](
 				value,
-				fmt.Sprintf("failed to parse %s: ", *ev.Variable),
+				variableErrorPrefix(*ev.Variable),
 			)
 		}
 	}
@@ -289,16 +301,20 @@ func (ev EnvFloatSlice) GetCustom(getFunc GetEnvFunc) ([]float64, error) {
 		return nil, ErrEnvironmentValueRequired
 	}
 
+	var envExisted bool
+
 	if ev.Variable != nil && *ev.Variable != "" {
 		value, err := getFunc(*ev.Variable)
 		if err != nil && !errors.Is(err, ErrEnvironmentVariableValueRequired) {
 			return nil, err
 		}
 
+		envExisted = err == nil
+
 		if value != "" {
 			return parseFloatSliceFromStringWithErrorPrefix[float64](
 				value,
-				fmt.Sprintf("failed to parse %s: ", *ev.Variable),
+				variableErrorPrefix(*ev.Variable),
 			)
 		}
 	}
@@ -307,13 +323,17 @@ func (ev EnvFloatSlice) GetCustom(getFunc GetEnvFunc) ([]float64, error) {
 		return ev.Value, nil
 	}
 
+	if envExisted {
+		return []float64{}, nil
+	}
+
 	return nil, getEnvVariableValueRequiredError(ev.Variable)
 }
 
 // EnvBoolSlice represents either a literal boolean slice or an environment reference.
 type EnvBoolSlice struct {
-	Value    []bool  `json:"value,omitempty" jsonschema:"anyof_required=value,description=Default literal value if the env is empty" mapstructure:"value" yaml:"value,omitempty"`
-	Variable *string `json:"env,omitempty"   jsonschema:"anyof_required=env,description=Environment variable to be evaluated"        mapstructure:"env"   yaml:"env,omitempty"`
+	Value    []bool  `json:"value,omitempty" mapstructure:"value" yaml:"value,omitempty"`
+	Variable *string `json:"env,omitempty"   mapstructure:"env"   yaml:"env,omitempty"`
 }
 
 // NewEnvBoolSlice creates an EnvBoolSlice instance.
@@ -351,8 +371,7 @@ func (ev EnvBoolSlice) Equal(target EnvBoolSlice) bool {
 		return false
 	}
 
-	return (ev.Variable == nil && target.Variable == nil) ||
-		(ev.Variable != nil && target.Variable != nil && *ev.Variable == *target.Variable)
+	return equalVariable(ev.Variable, target.Variable)
 }
 
 // Get gets literal value or from system environment.
@@ -370,7 +389,7 @@ func (ev EnvBoolSlice) Get() ([]bool, error) {
 		if value != "" {
 			return parseBoolSliceFromStringWithErrorPrefix(
 				value,
-				fmt.Sprintf("failed to parse %s: ", *ev.Variable),
+				variableErrorPrefix(*ev.Variable),
 			)
 		}
 	}
@@ -392,22 +411,30 @@ func (ev EnvBoolSlice) GetCustom(getFunc GetEnvFunc) ([]bool, error) {
 		return nil, ErrEnvironmentValueRequired
 	}
 
+	var envExisted bool
+
 	if ev.Variable != nil && *ev.Variable != "" {
 		value, err := getFunc(*ev.Variable)
 		if err != nil && !errors.Is(err, ErrEnvironmentVariableValueRequired) {
 			return nil, err
 		}
 
+		envExisted = err == nil
+
 		if value != "" {
 			return parseBoolSliceFromStringWithErrorPrefix(
 				value,
-				fmt.Sprintf("failed to parse %s: ", *ev.Variable),
+				variableErrorPrefix(*ev.Variable),
 			)
 		}
 	}
 
 	if ev.Value != nil {
 		return ev.Value, nil
+	}
+
+	if envExisted {
+		return []bool{}, nil
 	}
 
 	return nil, getEnvVariableValueRequiredError(ev.Variable)

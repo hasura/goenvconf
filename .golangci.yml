@@ -5,10 +5,22 @@ linters:
   disable:
     - lll
     - exhaustruct
+    - exhaustruct_v5
     - wrapcheck
     - wsl
     - tagalign
+    - gomodguard
   settings:
+    depguard:
+      rules:
+        main:
+          allow:
+            - $gostd
+            - github.com/hasura/goenvconf
+            - github.com/invopop/jsonschema
+    gomoddirectives:
+      # the jsonschema module uses the local goenvconf module.
+      replace-local: true
     lll:
       # Max line length, lines longer will be reported.
       # '\t' is counted as 1 character by default, and can be changed with the tab-width option.
