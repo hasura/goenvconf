@@ -28,3 +28,16 @@ jobs:
         run: go test -v -race -coverprofile=coverage.out -covermode=atomic ./...
       - name: Coverage
         run: go tool cover -func=coverage.out | tail -n 1
+      - name: Vet jsonschema
+        working-directory: jsonschema
+        run: go vet ./...
+      - name: Lint jsonschema
+        uses: golangci/golangci-lint-action@v8
+        with:
+          version: latest
+          working-directory: jsonschema
+      - name: Check jsonschema is up to date
+        run: |
+          ./jsonschema/build.sh
+          git diff --exit-code -- jsonschema/goenvconf.schema.json \
+            || (echo "goenvconf.schema.json is outdated. Run ./jsonschema/build.sh and commit the result." && exit 1)

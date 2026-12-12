@@ -2,6 +2,7 @@ package goenvconf
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"strings"
 	"testing"
@@ -45,11 +46,6 @@ func TestEnvDuration(t *testing.T) {
 			Expected: time.Minute,
 		},
 		{
-			Name:     "literal_string_value",
-			Input:    EnvDuration{Value: toPtr("2h45m")},
-			Expected: 2*time.Hour + 45*time.Minute,
-		},
-		{
 			Name:     "zero",
 			Input:    EnvDuration{},
 			ErrorMsg: ErrEnvironmentValueRequired.Error(),
@@ -63,11 +59,6 @@ func TestEnvDuration(t *testing.T) {
 			Name:     "invalid_variable",
 			Input:    NewEnvDurationVariable("DURATION_INVALID"),
 			ErrorMsg: "ParseEnvFailed: failed to parse DURATION_INVALID: invalid duration value",
-		},
-		{
-			Name:     "invalid_literal_value",
-			Input:    EnvDuration{Value: toPtr("abc")},
-			ErrorMsg: "ParseEnvFailed: invalid default duration value",
 		},
 	}
 
@@ -137,14 +128,98 @@ func TestEnvDuration_GetOrDefault(t *testing.T) {
 func TestEnvDuration_Equal(t *testing.T) {
 	empty := ""
 
-	assertDeepEqual(t, NewEnvDurationValue(time.Minute).Equal(EnvDuration{Value: toPtr("60s")}), true)
+	assertDeepEqual(t, NewEnvDurationValue(time.Minute).Equal(NewEnvDurationValue(60*time.Second)), true)
 	assertDeepEqual(t, NewEnvDurationValue(time.Minute).Equal(NewEnvDurationValue(time.Hour)), false)
-	assertDeepEqual(t, EnvDuration{Value: toPtr("abc")}.Equal(EnvDuration{Value: toPtr("abc")}), true)
-	assertDeepEqual(t, EnvDuration{Value: toPtr("abc")}.Equal(EnvDuration{Value: toPtr("xyz")}), false)
 	assertDeepEqual(t, NewEnvDurationValue(time.Minute).Equal(EnvDuration{}), false)
 	assertDeepEqual(t, EnvDuration{Variable: &empty}.Equal(EnvDuration{}), true)
 	assertDeepEqual(t, NewEnvDurationVariable("A").Equal(NewEnvDurationVariable("B")), false)
 	assertDeepEqual(t, EnvDuration{}.IsZero(), true)
 	assertDeepEqual(t, EnvDuration{Variable: &empty}.IsZero(), true)
 	assertDeepEqual(t, NewEnvDurationVariable("A").IsZero(), false)
+}
+
+func TestEnvDuration_JSON(t *testing.T) {
+	testCases := []struct {
+		Name     string
+		Input    string
+		Expected EnvDuration
+		Output   string
+		ErrorMsg string
+	}{
+		{
+			Name:     "string",
+			Input:    `{"value":"1m30s","env":"TIMEOUT"}`,
+			Expected: NewEnvDuration("TIMEOUT", 90*time.Second),
+			Output:   `{"value":"1m30s","env":"TIMEOUT"}`,
+		},
+		{
+			Name:     "nanoseconds",
+			Input:    `{"value":1500000000}`,
+			Expected: NewEnvDurationValue(1500 * time.Millisecond),
+			Output:   `{"value":"1.5s"}`,
+		},
+		{
+			Name:     "env_only",
+			Input:    `{"env":"TIMEOUT"}`,
+			Expected: NewEnvDurationVariable("TIMEOUT"),
+			Output:   `{"env":"TIMEOUT"}`,
+		},
+		{
+			Name:     "null_value",
+			Input:    `{"value":null}`,
+			Expected: EnvDuration{},
+			Output:   `{}`,
+		},
+		{
+			Name:     "invalid_string",
+			Input:    `{"value":"10 apples"}`,
+			ErrorMsg: "ParseEnvFailed: invalid duration value",
+		},
+		{
+			Name:     "invalid_type",
+			Input:    `{"value":true}`,
+			ErrorMsg: "ParseEnvFailed: invalid duration value: expected a duration",
+		},
+		{
+			Name:     "invalid_float",
+			Input:    `{"value":1.5}`,
+			ErrorMsg: "ParseEnvFailed: invalid duration value: expected a duration",
+		},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.Name, func(t *testing.T) {
+			var result EnvDuration
+
+			err := json.Unmarshal([]byte(tc.Input), &result)
+			if tc.ErrorMsg != "" {
+				assertErrorContains(t, err, tc.ErrorMsg)
+
+				return
+			}
+
+			assertNilError(t, err)
+
+			if !result.Equal(tc.Expected) {
+				t.Fatalf("expected %v, got %v", tc.Expected, result)
+			}
+
+			output, err := json.Marshal(result)
+			assertNilError(t, err)
+			assertDeepEqual(t, string(output), tc.Output)
+
+			// pointers and nested structs use the same methods.
+			type config struct {
+				Timeout *EnvDuration `json:"timeout"`
+			}
+
+			var nested config
+
+			assertNilError(t, json.Unmarshal([]byte(`{"timeout":`+tc.Input+`}`), &nested))
+
+			if !nested.Timeout.Equal(tc.Expected) {
+				t.Fatalf("expected %v, got %v", tc.Expected, nested.Timeout)
+			}
+		})
+	}
 }

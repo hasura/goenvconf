@@ -31,7 +31,7 @@ var (
 
 // ParseEnvError structures a detailed error for parsed env.
 type ParseEnvError struct {
-	Code   string `json:"code"           jsonschema:"enum=EmptyEnv,enum=EmptyVar,enum=ParseEnvFailed"`
+	Code   string `json:"code"`
 	Detail string `json:"detail"`
 	Hint   string `json:"hint,omitempty"`
 
@@ -95,8 +95,7 @@ func withVariableName(name string, err error) error {
 		return nil
 	}
 
-	var parseErr ParseEnvError
-	if errors.As(err, &parseErr) {
+	if parseErr, ok := errors.AsType[ParseEnvError](err); ok {
 		parseErr.Detail = variableErrorPrefix(name) + parseErr.Detail
 
 		return parseErr
@@ -111,8 +110,7 @@ func variableErrorPrefix(name string) string {
 
 // causeMessage returns the message of the error without the parsed value.
 func causeMessage(err error) string {
-	var numErr *strconv.NumError
-	if errors.As(err, &numErr) {
+	if numErr, ok := errors.AsType[*strconv.NumError](err); ok {
 		return numErr.Err.Error()
 	}
 
