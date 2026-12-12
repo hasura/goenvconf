@@ -26,7 +26,11 @@ func parseStringMap(input string, trim bool) (map[string]string, error) {
 		return result, nil
 	}
 
+	index := -1
+
 	for rawItem := range strings.SplitSeq(input, ";") {
+		index++
+
 		if rawItem == "" || (trim && strings.TrimSpace(rawItem) == "") {
 			continue
 		}
@@ -38,9 +42,10 @@ func parseStringMap(input string, trim bool) (map[string]string, error) {
 		}
 
 		if !found || key == "" {
+			// the hint is the item index. The item may contain a secret value without '='.
 			return nil, NewParseEnvFailedError(
 				"invalid string map syntax, expected: <key1>=<value1>;<key2>=<value2>",
-				key,
+				strconv.Itoa(index),
 			)
 		}
 
@@ -68,7 +73,7 @@ func ParseIntegerMapFromString[T int | int8 | int16 | int32 | int64 | uint | uin
 	for key, value := range rawValues {
 		intValue, err := parseInt[T](value)
 		if err != nil {
-			return nil, NewParseEnvFailedError("invalid integer map syntax", key)
+			return nil, newParseEnvFailedErrorWithCause("invalid integer map syntax", key, err)
 		}
 
 		result[key] = intValue
@@ -93,7 +98,7 @@ func ParseFloatMapFromString[T float32 | float64](input string) (map[string]T, e
 	for key, value := range rawValues {
 		floatValue, err := parseFloat[T](value)
 		if err != nil {
-			return nil, NewParseEnvFailedError("invalid float map syntax", key)
+			return nil, newParseEnvFailedErrorWithCause("invalid float map syntax", key, err)
 		}
 
 		result[key] = floatValue
@@ -118,7 +123,7 @@ func ParseBoolMapFromString(input string) (map[string]bool, error) {
 	for key, value := range rawValues {
 		boolValue, err := strconv.ParseBool(value)
 		if err != nil {
-			return nil, NewParseEnvFailedError("invalid boolean map syntax", key)
+			return nil, newParseEnvFailedErrorWithCause("invalid boolean map syntax", key, err)
 		}
 
 		result[key] = boolValue
@@ -153,9 +158,10 @@ func parseIntSliceFromStringWithErrorPrefix[T int | int8 | int16 | int32 | int64
 	for index, val := range rawValues {
 		intVal, err := parseInt[T](val)
 		if err != nil {
-			return nil, NewParseEnvFailedError(
+			return nil, newParseEnvFailedErrorWithCause(
 				errorPrefix+"invalid integer slice syntax",
 				strconv.Itoa(index),
+				err,
 			)
 		}
 
@@ -180,9 +186,10 @@ func parseFloatSliceFromStringWithErrorPrefix[T float32 | float64](
 	for index, val := range rawValues {
 		floatVal, err := parseFloat[T](val)
 		if err != nil {
-			return nil, NewParseEnvFailedError(
+			return nil, newParseEnvFailedErrorWithCause(
 				errorPrefix+"invalid floating-point number slice syntax",
 				strconv.Itoa(index),
+				err,
 			)
 		}
 
@@ -204,9 +211,10 @@ func parseBoolSliceFromStringWithErrorPrefix(input string, errorPrefix string) (
 	for index, val := range rawValues {
 		boolVal, err := strconv.ParseBool(strings.TrimSpace(val))
 		if err != nil {
-			return nil, NewParseEnvFailedError(
+			return nil, newParseEnvFailedErrorWithCause(
 				errorPrefix+"invalid boolean slice syntax",
 				strconv.Itoa(index),
+				err,
 			)
 		}
 
@@ -229,6 +237,21 @@ func GetOSEnv(s string) (string, error) {
 	}
 
 	return value, nil
+}
+
+// equalVariable checks if two variable names are equal. A nil name equals an empty name.
+func equalVariable(a *string, b *string) bool {
+	var nameA, nameB string
+
+	if a != nil {
+		nameA = *a
+	}
+
+	if b != nil {
+		nameB = *b
+	}
+
+	return nameA == nameB
 }
 
 func getEnvVariableValueRequiredError(envName *string) error {

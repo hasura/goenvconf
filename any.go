@@ -48,7 +48,12 @@ func (ev EnvAny) Get() (any, error) {
 	if ev.Variable != nil && *ev.Variable != "" {
 		rawValue := os.Getenv(*ev.Variable)
 		if rawValue != "" {
-			return decodeAny(rawValue)
+			result, err := decodeAny(rawValue)
+			if err != nil {
+				return nil, withVariableName(*ev.Variable, err)
+			}
+
+			return result, nil
 		}
 	}
 
@@ -64,7 +69,12 @@ func (ev EnvAny) GetCustom(getFunc GetEnvFunc) (any, error) {
 		}
 
 		if rawValue != "" {
-			return decodeAny(rawValue)
+			result, err := decodeAny(rawValue)
+			if err != nil {
+				return nil, withVariableName(*ev.Variable, err)
+			}
+
+			return result, nil
 		}
 	}
 
@@ -79,8 +89,7 @@ func (ev EnvAny) Equal(target EnvAny) bool {
 		return false
 	}
 
-	return (ev.Variable == nil && target.Variable == nil) ||
-		(ev.Variable != nil && target.Variable != nil && *ev.Variable == *target.Variable)
+	return equalVariable(ev.Variable, target.Variable)
 }
 
 func decodeAny(value string) (any, error) {

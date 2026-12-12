@@ -46,11 +46,7 @@ func (ev EnvJSON) Get() (any, error) {
 	if ev.Variable != nil && *ev.Variable != "" {
 		rawValue := os.Getenv(*ev.Variable)
 		if rawValue != "" {
-			var result any
-
-			err := json.Unmarshal([]byte(rawValue), &result)
-
-			return result, err
+			return decodeJSON(*ev.Variable, rawValue)
 		}
 	}
 
@@ -66,11 +62,7 @@ func (ev EnvJSON) GetCustom(getFunc GetEnvFunc) (any, error) {
 		}
 
 		if rawValue != "" {
-			var result any
-
-			err := json.Unmarshal([]byte(rawValue), &result)
-
-			return result, err
+			return decodeJSON(*ev.Variable, rawValue)
 		}
 	}
 
@@ -85,6 +77,16 @@ func (ev EnvJSON) Equal(target EnvJSON) bool {
 		return false
 	}
 
-	return (ev.Variable == nil && target.Variable == nil) ||
-		(ev.Variable != nil && target.Variable != nil && *ev.Variable == *target.Variable)
+	return equalVariable(ev.Variable, target.Variable)
+}
+
+func decodeJSON(name string, rawValue string) (any, error) {
+	var result any
+
+	err := json.Unmarshal([]byte(rawValue), &result)
+	if err != nil {
+		return nil, newParseVariableError(name, "invalid JSON value", err)
+	}
+
+	return result, nil
 }

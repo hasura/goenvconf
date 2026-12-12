@@ -2,7 +2,6 @@ package goenvconf
 
 import (
 	"errors"
-	"fmt"
 	"os"
 	"slices"
 )
@@ -48,8 +47,7 @@ func (ev EnvStringSlice) Equal(target EnvStringSlice) bool {
 		return false
 	}
 
-	return (ev.Variable == nil && target.Variable == nil) ||
-		(ev.Variable != nil && target.Variable != nil && *ev.Variable == *target.Variable)
+	return equalVariable(ev.Variable, target.Variable)
 }
 
 // Get gets literal value or from system environment.
@@ -145,8 +143,7 @@ func (ev EnvIntSlice) Equal(target EnvIntSlice) bool {
 		return false
 	}
 
-	return (ev.Variable == nil && target.Variable == nil) ||
-		(ev.Variable != nil && target.Variable != nil && *ev.Variable == *target.Variable)
+	return equalVariable(ev.Variable, target.Variable)
 }
 
 // Get gets literal value or from system environment.
@@ -164,7 +161,7 @@ func (ev EnvIntSlice) Get() ([]int64, error) {
 		if value != "" {
 			return parseIntSliceFromStringWithErrorPrefix[int64](
 				value,
-				fmt.Sprintf("failed to parse %s: ", *ev.Variable),
+				variableErrorPrefix(*ev.Variable),
 			)
 		}
 	}
@@ -195,7 +192,7 @@ func (ev EnvIntSlice) GetCustom(getFunc GetEnvFunc) ([]int64, error) {
 		if value != "" {
 			return parseIntSliceFromStringWithErrorPrefix[int64](
 				value,
-				fmt.Sprintf("failed to parse %s: ", *ev.Variable),
+				variableErrorPrefix(*ev.Variable),
 			)
 		}
 	}
@@ -248,8 +245,7 @@ func (ev EnvFloatSlice) Equal(target EnvFloatSlice) bool {
 		return false
 	}
 
-	return (ev.Variable == nil && target.Variable == nil) ||
-		(ev.Variable != nil && target.Variable != nil && *ev.Variable == *target.Variable)
+	return equalVariable(ev.Variable, target.Variable)
 }
 
 // Get gets literal value or from system environment.
@@ -267,7 +263,7 @@ func (ev EnvFloatSlice) Get() ([]float64, error) {
 		if value != "" {
 			return parseFloatSliceFromStringWithErrorPrefix[float64](
 				value,
-				fmt.Sprintf("failed to parse %s: ", *ev.Variable),
+				variableErrorPrefix(*ev.Variable),
 			)
 		}
 	}
@@ -298,7 +294,7 @@ func (ev EnvFloatSlice) GetCustom(getFunc GetEnvFunc) ([]float64, error) {
 		if value != "" {
 			return parseFloatSliceFromStringWithErrorPrefix[float64](
 				value,
-				fmt.Sprintf("failed to parse %s: ", *ev.Variable),
+				variableErrorPrefix(*ev.Variable),
 			)
 		}
 	}
@@ -351,8 +347,7 @@ func (ev EnvBoolSlice) Equal(target EnvBoolSlice) bool {
 		return false
 	}
 
-	return (ev.Variable == nil && target.Variable == nil) ||
-		(ev.Variable != nil && target.Variable != nil && *ev.Variable == *target.Variable)
+	return equalVariable(ev.Variable, target.Variable)
 }
 
 // Get gets literal value or from system environment.
@@ -370,7 +365,7 @@ func (ev EnvBoolSlice) Get() ([]bool, error) {
 		if value != "" {
 			return parseBoolSliceFromStringWithErrorPrefix(
 				value,
-				fmt.Sprintf("failed to parse %s: ", *ev.Variable),
+				variableErrorPrefix(*ev.Variable),
 			)
 		}
 	}
@@ -401,7 +396,7 @@ func (ev EnvBoolSlice) GetCustom(getFunc GetEnvFunc) ([]bool, error) {
 		if value != "" {
 			return parseBoolSliceFromStringWithErrorPrefix(
 				value,
-				fmt.Sprintf("failed to parse %s: ", *ev.Variable),
+				variableErrorPrefix(*ev.Variable),
 			)
 		}
 	}

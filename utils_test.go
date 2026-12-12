@@ -1,6 +1,10 @@
 package goenvconf
 
 import (
+	"encoding/json"
+	"errors"
+	"strconv"
+	"strings"
 	"testing"
 )
 
@@ -23,11 +27,11 @@ func TestParseIntMapFromString(t *testing.T) {
 		},
 		{
 			Input:    "a;b=2",
-			ErrorMsg: "ParseEnvFailed: invalid string map syntax, expected: <key1>=<value1>;<key2>=<value2>. Hint: a",
+			ErrorMsg: "ParseEnvFailed: invalid string map syntax, expected: <key1>=<value1>;<key2>=<value2>. Hint: 0",
 		},
 		{
 			Input:    "a=c;b=2",
-			ErrorMsg: "ParseEnvFailed: invalid integer map syntax. Hint: a",
+			ErrorMsg: "ParseEnvFailed: invalid integer map syntax: invalid syntax. Hint: a",
 		},
 	}
 
@@ -257,4 +261,102 @@ func TestEnvStringEmptyVariable(t *testing.T) {
 
 	_, err = NewEnvStringVariable("STRING_MISSING_VAR").Get()
 	assertErrorContains(t, err, ErrEnvironmentVariableValueRequired.Error())
+}
+
+func TestEqualEmptyVariable(t *testing.T) {
+	empty := ""
+
+	assertDeepEqual(t, EnvString{Variable: &empty}.Equal(EnvString{}), true)
+	assertDeepEqual(t, EnvInt{Variable: &empty}.Equal(EnvInt{}), true)
+	assertDeepEqual(t, EnvStringSlice{Variable: &empty}.Equal(EnvStringSlice{}), true)
+	assertDeepEqual(t, EnvMapString{Variable: &empty}.Equal(EnvMapString{}), true)
+	assertDeepEqual(t, EnvAny{Variable: &empty}.Equal(EnvAny{}), true)
+	assertDeepEqual(t, EnvJSON{Variable: &empty}.Equal(EnvJSON{}), true)
+	assertDeepEqual(t, NewEnvStringVariable("FOO").Equal(EnvString{}), false)
+	assertDeepEqual(t, NewEnvMapFloatValue(nil).Equal(NewEnvMapFloatValue(map[string]float64{})), true)
+	assertDeepEqual(t, NewEnvMapBoolValue(nil).Equal(NewEnvMapBoolValue(map[string]bool{})), true)
+}
+
+func TestParseErrorsNameVariableWithoutValue(t *testing.T) {
+	const secret = "s3cr3t-value"
+
+	t.Setenv("BAD_INT", secret)
+	t.Setenv("BAD_BOOL", secret)
+	t.Setenv("BAD_FLOAT", secret)
+	t.Setenv("BAD_INT_MAP", "a="+secret)
+	t.Setenv("BAD_MAP", secret)
+	t.Setenv("BAD_JSON", "{"+secret)
+
+	getErrors := []func() error{
+		func() error { _, err := NewEnvIntVariable("BAD_INT").Get(); return err },
+		func() error { _, err := NewEnvIntVariable("BAD_INT").GetCustom(GetOSEnv); return err },
+		func() error { _, err := NewEnvBoolVariable("BAD_BOOL").Get(); return err },
+		func() error { _, err := NewEnvBoolVariable("BAD_BOOL").GetCustom(GetOSEnv); return err },
+		func() error { _, err := NewEnvFloatVariable("BAD_FLOAT").Get(); return err },
+		func() error { _, err := NewEnvFloatVariable("BAD_FLOAT").GetCustom(GetOSEnv); return err },
+		func() error { _, err := NewEnvIntSliceVariable("BAD_INT").Get(); return err },
+		func() error { _, err := NewEnvMapIntVariable("BAD_INT_MAP").Get(); return err },
+		func() error { _, err := NewEnvMapIntVariable("BAD_INT_MAP").GetCustom(GetOSEnv); return err },
+		func() error { _, err := NewEnvMapStringVariable("BAD_MAP").Get(); return err },
+		func() error { _, err := NewEnvJSONVariable("BAD_JSON").Get(); return err },
+		func() error { _, err := NewEnvJSONVariable("BAD_JSON").GetCustom(GetOSEnv); return err },
+	}
+
+	for i, getError := range getErrors {
+		t.Run(strconv.Itoa(i), func(t *testing.T) {
+			err := getError()
+			assertErrorContains(t, err, "ParseEnvFailed: failed to parse BAD_")
+
+			if strings.Contains(err.Error(), secret) {
+				t.Errorf("error message leaks the value: %s", err)
+			}
+
+			var parseErr ParseEnvError
+			if !errors.As(err, &parseErr) || parseErr.Code != ErrCodeParseEnvFailed {
+				t.Errorf("expected a ParseEnvFailed error, got: %#v", err)
+			}
+
+			if errors.Is(err, ErrEnvironmentValueRequired) || errors.Is(err, ErrEnvironmentVariableValueRequired) {
+				t.Errorf("unexpected sentinel error match: %s", err)
+			}
+		})
+	}
+}
+
+func TestParseErrorUnwrap(t *testing.T) {
+	t.Setenv("BAD_INT", "abc")
+	t.Setenv("BIG_INT", "99999999999999999999")
+	t.Setenv("BAD_JSON", "{")
+
+	_, err := NewEnvIntVariable("BAD_INT").Get()
+	assertDeepEqual(t, err.Error(), "ParseEnvFailed: failed to parse BAD_INT: invalid integer value: invalid syntax")
+
+	if !errors.Is(err, strconv.ErrSyntax) {
+		t.Errorf("expected strconv.ErrSyntax, got: %s", err)
+	}
+
+	_, err = NewEnvIntVariable("BIG_INT").Get()
+	if !errors.Is(err, strconv.ErrRange) {
+		t.Errorf("expected strconv.ErrRange, got: %s", err)
+	}
+
+	var numErr *strconv.NumError
+	if !errors.As(err, &numErr) || numErr.Num != "99999999999999999999" {
+		t.Errorf("expected the underlying *strconv.NumError, got: %#v", err)
+	}
+
+	_, err = NewEnvJSONVariable("BAD_JSON").Get()
+
+	var syntaxErr *json.SyntaxError
+	if !errors.As(err, &syntaxErr) {
+		t.Errorf("expected the underlying *json.SyntaxError, got: %#v", err)
+	}
+
+	_, err = NewEnvIntSliceVariable("BAD_INT").Get()
+	if !errors.Is(err, strconv.ErrSyntax) {
+		t.Errorf("expected strconv.ErrSyntax, got: %s", err)
+	}
+
+	assertDeepEqual(t, ErrEnvironmentValueRequired.Code, ErrCodeEmptyEnv)
+	assertDeepEqual(t, ErrEnvironmentVariableValueRequired.Code, ErrCodeEmptyVar)
 }

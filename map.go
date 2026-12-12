@@ -42,14 +42,7 @@ func (ev EnvMapString) IsZero() bool {
 
 // Equal checks if this instance equals the target value.
 func (ev EnvMapString) Equal(target EnvMapString) bool {
-	isSameEnv := (ev.Variable == nil && target.Variable == nil) ||
-		(ev.Variable != nil && target.Variable != nil && *ev.Variable == *target.Variable)
-	if !isSameEnv {
-		return false
-	}
-
-	return (ev.Value == nil && target.Value == nil) ||
-		(ev.Value != nil && target.Value != nil && maps.Equal(ev.Value, target.Value))
+	return equalVariable(ev.Variable, target.Variable) && maps.Equal(ev.Value, target.Value)
 }
 
 // Get gets literal value or from system environment.
@@ -57,7 +50,12 @@ func (ev EnvMapString) Get() (map[string]string, error) {
 	if ev.Variable != nil && *ev.Variable != "" {
 		rawValue := os.Getenv(*ev.Variable)
 		if rawValue != "" {
-			return ParseStringMapFromString(rawValue)
+			result, err := ParseStringMapFromString(rawValue)
+			if err != nil {
+				return nil, withVariableName(*ev.Variable, err)
+			}
+
+			return result, nil
 		}
 	}
 
@@ -73,7 +71,12 @@ func (ev EnvMapString) GetCustom(getFunc GetEnvFunc) (map[string]string, error) 
 		}
 
 		if rawValue != "" {
-			return ParseStringMapFromString(rawValue)
+			result, err := ParseStringMapFromString(rawValue)
+			if err != nil {
+				return nil, withVariableName(*ev.Variable, err)
+			}
+
+			return result, nil
 		}
 	}
 
@@ -116,14 +119,7 @@ func (ev EnvMapInt) IsZero() bool {
 
 // Equal checks if this instance equals the target value.
 func (ev EnvMapInt) Equal(target EnvMapInt) bool {
-	isSameEnv := (ev.Variable == nil && target.Variable == nil) ||
-		(ev.Variable != nil && target.Variable != nil && *ev.Variable == *target.Variable)
-	if !isSameEnv {
-		return false
-	}
-
-	return (ev.Value == nil && target.Value == nil) ||
-		(ev.Value != nil && target.Value != nil && maps.Equal(ev.Value, target.Value))
+	return equalVariable(ev.Variable, target.Variable) && maps.Equal(ev.Value, target.Value)
 }
 
 // Get gets literal value or from system environment.
@@ -131,7 +127,12 @@ func (ev EnvMapInt) Get() (map[string]int64, error) {
 	if ev.Variable != nil && *ev.Variable != "" {
 		rawValue := os.Getenv(*ev.Variable)
 		if rawValue != "" {
-			return ParseIntegerMapFromString[int64](rawValue)
+			result, err := ParseIntegerMapFromString[int64](rawValue)
+			if err != nil {
+				return nil, withVariableName(*ev.Variable, err)
+			}
+
+			return result, nil
 		}
 	}
 
@@ -147,7 +148,12 @@ func (ev EnvMapInt) GetCustom(getFunc GetEnvFunc) (map[string]int64, error) {
 		}
 
 		if rawValue != "" {
-			return ParseIntegerMapFromString[int64](rawValue)
+			result, err := ParseIntegerMapFromString[int64](rawValue)
+			if err != nil {
+				return nil, withVariableName(*ev.Variable, err)
+			}
+
+			return result, nil
 		}
 	}
 
@@ -190,14 +196,7 @@ func (ev EnvMapFloat) IsZero() bool {
 
 // Equal checks if this instance equals the target value.
 func (ev EnvMapFloat) Equal(target EnvMapFloat) bool {
-	isSameEnv := (ev.Variable == nil && target.Variable == nil) ||
-		(ev.Variable != nil && target.Variable != nil && *ev.Variable == *target.Variable)
-	if !isSameEnv {
-		return false
-	}
-
-	return (ev.Value == nil && target.Value == nil) ||
-		(ev.Value != nil && target.Value != nil && maps.Equal(ev.Value, target.Value))
+	return equalVariable(ev.Variable, target.Variable) && maps.Equal(ev.Value, target.Value)
 }
 
 // Get gets literal value or from system environment.
@@ -205,7 +204,12 @@ func (ev EnvMapFloat) Get() (map[string]float64, error) {
 	if ev.Variable != nil && *ev.Variable != "" {
 		rawValue := os.Getenv(*ev.Variable)
 		if rawValue != "" {
-			return ParseFloatMapFromString[float64](rawValue)
+			result, err := ParseFloatMapFromString[float64](rawValue)
+			if err != nil {
+				return nil, withVariableName(*ev.Variable, err)
+			}
+
+			return result, nil
 		}
 	}
 
@@ -221,7 +225,12 @@ func (ev EnvMapFloat) GetCustom(getFunc GetEnvFunc) (map[string]float64, error) 
 		}
 
 		if rawValue != "" {
-			return ParseFloatMapFromString[float64](rawValue)
+			result, err := ParseFloatMapFromString[float64](rawValue)
+			if err != nil {
+				return nil, withVariableName(*ev.Variable, err)
+			}
+
+			return result, nil
 		}
 	}
 
@@ -264,14 +273,7 @@ func (ev EnvMapBool) IsZero() bool {
 
 // Equal checks if this instance equals the target value.
 func (ev EnvMapBool) Equal(target EnvMapBool) bool {
-	isSameEnv := (ev.Variable == nil && target.Variable == nil) ||
-		(ev.Variable != nil && target.Variable != nil && *ev.Variable == *target.Variable)
-	if !isSameEnv {
-		return false
-	}
-
-	return (ev.Value == nil && target.Value == nil) ||
-		(ev.Value != nil && target.Value != nil && maps.Equal(ev.Value, target.Value))
+	return equalVariable(ev.Variable, target.Variable) && maps.Equal(ev.Value, target.Value)
 }
 
 // Get gets literal value or from system environment.
@@ -279,7 +281,12 @@ func (ev EnvMapBool) Get() (map[string]bool, error) {
 	if ev.Variable != nil && *ev.Variable != "" {
 		rawValue := os.Getenv(*ev.Variable)
 		if rawValue != "" {
-			return ParseBoolMapFromString(rawValue)
+			result, err := ParseBoolMapFromString(rawValue)
+			if err != nil {
+				return nil, withVariableName(*ev.Variable, err)
+			}
+
+			return result, nil
 		}
 	}
 
@@ -295,7 +302,12 @@ func (ev EnvMapBool) GetCustom(getFunc GetEnvFunc) (map[string]bool, error) {
 		}
 
 		if rawValue != "" {
-			return ParseBoolMapFromString(rawValue)
+			result, err := ParseBoolMapFromString(rawValue)
+			if err != nil {
+				return nil, withVariableName(*ev.Variable, err)
+			}
+
+			return result, nil
 		}
 	}
 

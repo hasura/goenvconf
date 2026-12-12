@@ -53,8 +53,7 @@ func (ev EnvString) Equal(target EnvString) bool {
 		return false
 	}
 
-	return (ev.Variable == nil && target.Variable == nil) ||
-		(ev.Variable != nil && target.Variable != nil && *ev.Variable == *target.Variable)
+	return equalVariable(ev.Variable, target.Variable)
 }
 
 // Get gets literal value or from system environment.
@@ -160,8 +159,7 @@ func (ev EnvInt) Equal(target EnvInt) bool {
 		return false
 	}
 
-	return (ev.Variable == nil && target.Variable == nil) ||
-		(ev.Variable != nil && target.Variable != nil && *ev.Variable == *target.Variable)
+	return equalVariable(ev.Variable, target.Variable)
 }
 
 // Get gets literal value or from system environment.
@@ -173,7 +171,7 @@ func (ev EnvInt) Get() (int64, error) {
 	if ev.Variable != nil && *ev.Variable != "" {
 		rawValue := strings.TrimSpace(os.Getenv(*ev.Variable))
 		if rawValue != "" {
-			return strconv.ParseInt(rawValue, 10, 64)
+			return parseEnvInt(*ev.Variable, rawValue)
 		}
 	}
 
@@ -213,7 +211,7 @@ func (ev EnvInt) GetCustom(getFunc GetEnvFunc) (int64, error) {
 		rawValue = strings.TrimSpace(rawValue)
 
 		if rawValue != "" {
-			return strconv.ParseInt(rawValue, 10, 64)
+			return parseEnvInt(*ev.Variable, rawValue)
 		}
 	}
 
@@ -266,8 +264,7 @@ func (ev EnvBool) Equal(target EnvBool) bool {
 		return false
 	}
 
-	return (ev.Variable == nil && target.Variable == nil) ||
-		(ev.Variable != nil && target.Variable != nil && *ev.Variable == *target.Variable)
+	return equalVariable(ev.Variable, target.Variable)
 }
 
 // Get gets literal value or from system environment.
@@ -279,7 +276,7 @@ func (ev EnvBool) Get() (bool, error) {
 	if ev.Variable != nil && *ev.Variable != "" {
 		rawValue := strings.TrimSpace(os.Getenv(*ev.Variable))
 		if rawValue != "" {
-			return strconv.ParseBool(rawValue)
+			return parseEnvBool(*ev.Variable, rawValue)
 		}
 	}
 
@@ -319,7 +316,7 @@ func (ev EnvBool) GetCustom(getFunc GetEnvFunc) (bool, error) {
 		rawValue = strings.TrimSpace(rawValue)
 
 		if rawValue != "" {
-			return strconv.ParseBool(rawValue)
+			return parseEnvBool(*ev.Variable, rawValue)
 		}
 	}
 
@@ -372,8 +369,7 @@ func (ev EnvFloat) Equal(target EnvFloat) bool {
 		return false
 	}
 
-	return (ev.Variable == nil && target.Variable == nil) ||
-		(ev.Variable != nil && target.Variable != nil && *ev.Variable == *target.Variable)
+	return equalVariable(ev.Variable, target.Variable)
 }
 
 // Get gets literal value or from system environment.
@@ -385,7 +381,7 @@ func (ev EnvFloat) Get() (float64, error) {
 	if ev.Variable != nil && *ev.Variable != "" {
 		rawValue := strings.TrimSpace(os.Getenv(*ev.Variable))
 		if rawValue != "" {
-			return strconv.ParseFloat(rawValue, 64)
+			return parseEnvFloat(*ev.Variable, rawValue)
 		}
 	}
 
@@ -425,7 +421,7 @@ func (ev EnvFloat) GetCustom(getFunc GetEnvFunc) (float64, error) {
 		rawValue = strings.TrimSpace(rawValue)
 
 		if rawValue != "" {
-			return strconv.ParseFloat(rawValue, 64)
+			return parseEnvFloat(*ev.Variable, rawValue)
 		}
 	}
 
@@ -434,4 +430,31 @@ func (ev EnvFloat) GetCustom(getFunc GetEnvFunc) (float64, error) {
 	}
 
 	return 0, getEnvVariableValueRequiredError(ev.Variable)
+}
+
+func parseEnvInt(name string, rawValue string) (int64, error) {
+	result, err := strconv.ParseInt(rawValue, 10, 64)
+	if err != nil {
+		return 0, newParseVariableError(name, "invalid integer value", err)
+	}
+
+	return result, nil
+}
+
+func parseEnvBool(name string, rawValue string) (bool, error) {
+	result, err := strconv.ParseBool(rawValue)
+	if err != nil {
+		return false, newParseVariableError(name, "invalid boolean value", err)
+	}
+
+	return result, nil
+}
+
+func parseEnvFloat(name string, rawValue string) (float64, error) {
+	result, err := strconv.ParseFloat(rawValue, 64)
+	if err != nil {
+		return 0, newParseVariableError(name, "invalid floating-point number value", err)
+	}
+
+	return result, nil
 }
